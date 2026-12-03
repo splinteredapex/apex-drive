@@ -8,6 +8,10 @@ log() { echo "$*" | tee -a $OUT/log.txt; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; log "screenshot: $1"; }
 resumed() { adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity' ; }
 tap_text() {
+  tap_once "Wait" > /dev/null 2>&1 || true
+  tap_once "$1"
+}
+tap_once() {
   # Tap the centre of the first UI element whose text or content-desc matches $1.
   adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
   adb pull /sdcard/ui.xml $OUT/ui.xml > /dev/null 2>&1
@@ -34,6 +38,8 @@ PY
 
 adb install -r -g build/apex-drive.apk 2>&1 | tee -a $OUT/log.txt
 adb shell settings put secure immersive_mode_confirmations confirmed
+adb shell settings put global hide_error_dialogs 1
+sleep 30  # let the freshly booted emulator settle so launcher "not responding" dialogs don't cover the app
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
 

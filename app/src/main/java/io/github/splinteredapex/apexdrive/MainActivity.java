@@ -99,12 +99,14 @@ public class MainActivity extends Activity {
 
         setupBanner = Ui.text(this, "", 18, Ui.BG, true);
         setupBanner.setBackground(Ui.pressable(this, Ui.LOGGER, 18));
-        setupBanner.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 20), 0);
+        setupBanner.setPadding(Ui.dp(this, 20), Ui.dp(this, 14), Ui.dp(this, 20), Ui.dp(this, 14));
+        setupBanner.setMinHeight(Ui.dp(this, 60));
+        setupBanner.setLineSpacing(0, 1.15f);
         setupBanner.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openSettings(); }
         });
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 60));
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         blp.topMargin = Ui.dp(this, 12);
         root.addView(setupBanner, blp);
 
