@@ -2,20 +2,28 @@
 
 A full-screen, big-tile car screen for Android (built for a Pixel 8a). It opens by itself when the phone connects to the car over Bluetooth.
 
-- **Maps**, **Music** and **Apex Logger** tiles. Long-press a tile to choose which app it opens.
-- **SOS** button, always top right: one tap starts driving directions to Noble's Hospital, Strang, Braddan.
-- Closes itself when the car disconnects (can be switched off).
-- Keeps the screen on, hides the status and navigation bars, works in portrait and landscape.
+- **Navigate**, **Music** (Spotify by default), **Apex Logger** and **Voice** tiles. Long-press a tile to change its app.
+- **SOS**, always top right: one tap starts driving directions to Noble's Hospital, Strang, Braddan.
+- Speed and heading, now-playing controls, and a night mode that dims and warms the app's own colours after sunset.
+- Never changes the phone's brightness. No internet access.
 
 ## Install
 
-Open the APK on the phone, allow "install unknown apps" when asked, then tap Install. Open Apex Drive once and follow the yellow **Finish setup** banner.
+Open the APK on the phone, allow "install unknown apps" when asked, then tap Install. Open Apex Drive once and allow **Nearby devices**.
 
 ## How it opens itself
 
-Android only lets an app open from the background if it holds **Display over other apps**. Apex Drive listens for the car's Bluetooth connection and opens straight away. If Android ever blocks it, a notification appears instead: tap it to open.
+When the car connects over Bluetooth, Apex Drive switches on Android's built-in **car mode**. Apex Drive is registered as the car home screen, so Android itself opens it, and while driving the Home button returns to it. When the car disconnects, car mode ends. No "Display over other apps" or other restricted permission is used.
 
-The car is matched by its Bluetooth name (default `Car`), or by its exact device once picked from the paired list in Setup.
+The car is matched by its Bluetooth name (default `Car`), or by its exact device once picked in Settings.
+
+## Permissions
+
+| Permission | Why | When |
+| --- | --- | --- |
+| Nearby devices | See when the car connects | Required |
+| Location | Speed, heading, local sunset time | Only if turned on in Settings |
+| Notification access (track info) | Song name and artwork | Only if turned on in Settings |
 
 ## Build
 

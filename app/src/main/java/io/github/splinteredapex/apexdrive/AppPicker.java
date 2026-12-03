@@ -40,11 +40,11 @@ final class AppPicker {
                 if (i == 0) {
                     icon.setImageResource(R.drawable.ic_cog);
                     icon.setColorFilter(Ui.TEXT_DIM);
-                    label = Ui.text(a, "Automatic (best match)", 20, Ui.TEXT_DIM, false);
+                    label = Ui.text(a, "Automatic (best match)", 18, Ui.TEXT_DIM, 400);
                 } else {
                     Apps.AppEntry e = apps.get(i - 1);
                     icon.setImageDrawable(e.icon);
-                    label = Ui.text(a, e.label, 20, Ui.TEXT, false);
+                    label = Ui.text(a, e.label, 18, Ui.TEXT, 500);
                 }
                 row.addView(label);
                 return row;

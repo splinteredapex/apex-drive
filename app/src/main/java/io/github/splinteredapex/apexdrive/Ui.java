@@ -1,6 +1,5 @@
 package io.github.splinteredapex.apexdrive;
 
-import android.app.Activity;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
@@ -13,110 +12,102 @@ import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.ShapeDrawable;
 import android.graphics.drawable.shapes.RectShape;
+import android.util.SparseArray;
 import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.WindowManager;
 import android.widget.TextView;
 
 /**
- * Shared look. Colours are carbon-dark by day and shift warmer and dimmer as it gets dark
- * (see {@link #update}).
+ * The look: near-black carbon, hairline panels, one typeface (Inter), one accent colour.
+ * After dark every colour dims and warms inside the app. Phone brightness is never touched.
  */
 final class Ui {
-    // Base (daylight) colours.
-    private static final int B_BG = 0xFF0A0B0D;
-    private static final int B_CARBON_A = 0xFF0E1013;
-    private static final int B_CARBON_B = 0xFF1A1D22;
-    private static final int B_SURFACE_TOP = 0xF01D2127;
-    private static final int B_SURFACE_BOTTOM = 0xF0121519;
-    private static final int B_STROKE = 0xFF2B3038;
-    private static final int B_TEXT = 0xFFF2F4F7;
-    private static final int B_TEXT_DIM = 0xFF9AA3AF;
-    private static final int B_MUSIC = 0xFF1DB954;
-    private static final int B_MAPS = 0xFF4C8DF6;
-    private static final int B_LOGGER = 0xFFF59E0B;
-    private static final int B_VOICE = 0xFFA78BFA;
-    private static final int B_OK = 0xFF22C55E;
+    private static final int B_BG = 0xFF050506;
+    private static final int B_CARBON_A = 0xFF060708;
+    private static final int B_CARBON_B = 0xFF0D0E10;
+    private static final int B_SURFACE = 0xFF0F1012;
+    private static final int B_SURFACE_HI = 0xFF16171A;
+    private static final int B_STROKE = 0xFF1E2024;
+    private static final int B_TEXT = 0xFFF4F4F5;
+    private static final int B_TEXT_DIM = 0xFF8B9099;
+    private static final int B_TEXT_FAINT = 0xFF555961;
+    private static final int B_ACCENT = 0xFFFF7A1A;
+    private static final int B_SOS = 0xFFE5383B;
 
-    static int BG, CARBON_A, CARBON_B, SURFACE_TOP, SURFACE_BOTTOM, STROKE, TEXT, TEXT_DIM;
-    static int MUSIC, MAPS, LOGGER, VOICE, OK;
-    static final int SOS = 0xFFE11D48;
-    static final int ON_ACCENT = 0xFF0A0B0D;
+    static int BG, CARBON_A, CARBON_B, SURFACE, SURFACE_HI, STROKE, TEXT, TEXT_DIM, TEXT_FAINT, ACCENT, SOS;
+    static final int ON_ACCENT = 0xFF050506;
     /** 0 = daylight, 1 = full night. */
     static float night = -1;
+    private static float appliedDim = -1;
 
-    static { apply(0); }
+    private static Typeface interBase;
+    private static final SparseArray<Typeface> faces = new SparseArray<>();
+
+    static { apply(0, 0.45f); }
 
     private Ui() {}
 
-    /** Works out how dark it is now; returns true if the colours changed enough to redraw. */
+    /** Works out how dark it is; returns true if the colours changed and the screen should redraw. */
     static boolean update(Context c) {
         float f;
         String mode = Prefs.nightMode(c);
         if (Prefs.NIGHT_DAY.equals(mode)) f = 0;
         else if (Prefs.NIGHT_NIGHT.equals(mode)) f = 1;
         else f = Sun.darkness(Prefs.lastLat(c), Prefs.lastLon(c), System.currentTimeMillis());
-        f = Math.round(f * 10) / 10f; // steps of 10% so the screen doesn't redraw constantly
-        if (f == night) return false;
-        apply(f);
+        f = Math.round(f * 10) / 10f;
+        float dim = Prefs.nightDim(c);
+        if (f == night && dim == appliedDim) return false;
+        apply(f, dim);
         return true;
     }
 
-    private static void apply(float f) {
+    private static void apply(float f, float dim) {
         night = f;
-        BG = dim(B_BG, f, 0.5f);
-        CARBON_A = dim(B_CARBON_A, f, 0.5f);
-        CARBON_B = dim(B_CARBON_B, f, 0.55f);
-        SURFACE_TOP = dim(B_SURFACE_TOP, f, 0.45f);
-        SURFACE_BOTTOM = dim(B_SURFACE_BOTTOM, f, 0.45f);
-        STROKE = warm(B_STROKE, f, 0.4f);
-        TEXT = warm(B_TEXT, f, 0.25f);
-        TEXT_DIM = warm(B_TEXT_DIM, f, 0.35f);
-        MUSIC = accent(B_MUSIC, f);
-        MAPS = accent(B_MAPS, f);
-        LOGGER = warm(B_LOGGER, f, 0.25f);
-        VOICE = accent(B_VOICE, f);
-        OK = accent(B_OK, f);
+        appliedDim = dim;
+        float d = dim * f; // how much to darken text and accents
+        BG = scale(B_BG, 1);
+        CARBON_A = scale(B_CARBON_A, 1 - 0.3f * f);
+        CARBON_B = scale(B_CARBON_B, 1 - 0.3f * f);
+        SURFACE = scale(B_SURFACE, 1 - 0.25f * f);
+        SURFACE_HI = scale(B_SURFACE_HI, 1 - 0.25f * f);
+        STROKE = warm(B_STROKE, f, 0.2f * f);
+        TEXT = warm(B_TEXT, f, d);
+        TEXT_DIM = warm(B_TEXT_DIM, f, d);
+        TEXT_FAINT = warm(B_TEXT_FAINT, f, d * 0.5f);
+        ACCENT = warm(B_ACCENT, f, d);
+        SOS = scale(B_SOS, 1 - 0.45f * d);
     }
 
-    /** Shifts a colour towards warm amber (less blue, less green) and darker, by factor f. */
+    /** Less blue and a little less green (warmer), then darker by `darken`. */
     private static int warm(int c, float f, float darken) {
-        int a = Color.alpha(c);
-        float r = Color.red(c), g = Color.green(c), b = Color.blue(c);
-        g *= 1 - 0.22f * f;
-        b *= 1 - 0.62f * f;
-        float k = 1 - darken * f;
-        return Color.argb(a, Math.round(r * k), Math.round(g * k), Math.round(b * k));
-    }
-
-    /** Accent colours keep their hue at night (so tiles stay recognisable), just dimmer and a touch warmer. */
-    private static int accent(int c, float f) {
-        float r = Color.red(c), g = Color.green(c), b = Color.blue(c);
-        b *= 1 - 0.2f * f;
-        float k = 1 - 0.38f * f;
+        float r = Color.red(c), g = Color.green(c) * (1 - 0.12f * f), b = Color.blue(c) * (1 - 0.45f * f);
+        float k = 1 - darken;
         return Color.argb(Color.alpha(c), Math.round(r * k), Math.round(g * k), Math.round(b * k));
     }
 
-    private static int dim(int c, float f, float amount) {
-        float k = 1 - amount * f;
+    private static int scale(int c, float k) {
         return Color.argb(Color.alpha(c), Math.round(Color.red(c) * k), Math.round(Color.green(c) * k),
                 Math.round(Color.blue(c) * k));
     }
 
-    /** Leaves brightness to Android in daylight; takes over and dims it as night falls. */
-    static void applyBrightness(Activity a) {
-        WindowManager.LayoutParams lp = a.getWindow().getAttributes();
-        if (night <= 0) {
-            lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
-        } else {
-            float nightLevel = Prefs.nightBrightness(a);
-            float dayLevel = 0.6f;
-            lp.screenBrightness = dayLevel + (nightLevel - dayLevel) * night;
+    /** Inter at any weight from 100 to 900 (variable font). */
+    static Typeface font(Context c, int weight) {
+        Typeface t = faces.get(weight);
+        if (t != null) return t;
+        try {
+            t = new Typeface.Builder(c.getAssets(), "fonts/Inter.ttf")
+                    .setFontVariationSettings("'wght' " + weight + ", 'opsz' 28")
+                    .build();
+        } catch (RuntimeException e) {
+            t = null;
         }
-        a.getWindow().setAttributes(lp);
+        if (t == null) t = Typeface.create(Typeface.SANS_SERIF, weight, false);
+        faces.put(weight, t);
+        return t;
     }
 
     static int dp(Context c, float v) {
@@ -124,9 +115,9 @@ final class Ui {
                 c.getResources().getDisplayMetrics()));
     }
 
-    /** Twill-weave carbon fibre, drawn as a small repeating tile. */
+    /** Fine twill-weave carbon, kept very low-contrast so it reads as texture, not pattern. */
     static Drawable carbon(Context c) {
-        int cell = dp(c, 4);
+        int cell = dp(c, 3);
         int size = cell * 2;
         Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bmp);
@@ -141,9 +132,12 @@ final class Ui {
                 canvas.drawRect(l, t, l + cell, t + cell, p);
             }
         }
-        ShapeDrawable d = new ShapeDrawable(new RectShape());
-        d.getPaint().setShader(new BitmapShader(bmp, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
-        return d;
+        ShapeDrawable weave = new ShapeDrawable(new RectShape());
+        weave.getPaint().setShader(new BitmapShader(bmp, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
+        // Vignette: darker towards the bottom so the panels float.
+        GradientDrawable shade = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x00000000, 0x66000000});
+        return new LayerDrawable(new Drawable[]{weave, shade});
     }
 
     static GradientDrawable rounded(Context c, int color, float radiusDp) {
@@ -153,43 +147,55 @@ final class Ui {
         return g;
     }
 
-    /** Raised panel: subtle top-lit gradient with a hairline edge. */
     static GradientDrawable panel(Context c, float radiusDp) {
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{SURFACE_TOP, SURFACE_BOTTOM});
+                new int[]{SURFACE_HI, SURFACE});
         g.setCornerRadius(dp(c, radiusDp));
         g.setStroke(Math.max(1, dp(c, 1)), STROKE);
         return g;
     }
 
+    static GradientDrawable outline(Context c, int color, float radiusDp) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(0x00000000);
+        g.setCornerRadius(dp(c, radiusDp));
+        g.setStroke(Math.max(1, dp(c, 1)), color);
+        return g;
+    }
+
     static Drawable pressablePanel(Context c, float radiusDp) {
-        return new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), panel(c, radiusDp), rounded(c, Color.WHITE, radiusDp));
+        return new RippleDrawable(ColorStateList.valueOf(0x22FFFFFF), panel(c, radiusDp), rounded(c, Color.WHITE, radiusDp));
     }
 
     static Drawable pressable(Context c, int color, float radiusDp) {
-        return new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), rounded(c, color, radiusDp),
+        return new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), rounded(c, color, radiusDp),
                 rounded(c, Color.WHITE, radiusDp));
     }
 
-    static GradientDrawable circle(int color) {
-        GradientDrawable g = new GradientDrawable();
-        g.setShape(GradientDrawable.OVAL);
-        g.setColor(color);
-        return g;
+    static Drawable pressableOutline(Context c, int color, float radiusDp) {
+        return new RippleDrawable(ColorStateList.valueOf(0x22FFFFFF), outline(c, color, radiusDp),
+                rounded(c, Color.WHITE, radiusDp));
     }
 
     static int withAlpha(int color, int alpha) {
         return (color & 0x00FFFFFF) | (alpha << 24);
     }
 
-    static TextView text(Context c, String s, float sp, int color, boolean bold) {
+    static TextView text(Context c, String s, float sp, int color, int weight) {
         TextView t = new TextView(c);
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTextColor(color);
-        t.setTypeface(Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
+        t.setTypeface(font(c, weight));
         t.setGravity(Gravity.CENTER_VERTICAL);
         t.setIncludeFontPadding(false);
+        return t;
+    }
+
+    /** Small uppercase label with wide letter-spacing, instrument-panel style. */
+    static TextView label(Context c, String s, int color) {
+        TextView t = text(c, s.toUpperCase(java.util.Locale.ROOT), 11, color, 600);
+        t.setLetterSpacing(0.14f);
         return t;
     }
 }

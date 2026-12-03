@@ -18,7 +18,7 @@ JAVAC_CP="${JAVAC_CP:-$ANDROID_JAR}"
 rm -rf "$OUT" && mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
 "$AAPT2" compile --dir "$SRC/res" -o "$OUT/res.zip"
 "$AAPT2" link -I "$ANDROID_JAR" --manifest "$SRC/AndroidManifest.xml" \
-  --java "$OUT/gen" -o "$OUT/base.apk" "$OUT/res.zip" \
+  --java "$OUT/gen" -o "$OUT/base.apk" "$OUT/res.zip" $( [ -d "$SRC/assets" ] && echo -A "$SRC/assets" ) \
   --min-sdk-version 31 --target-sdk-version 35 \
   --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" --replace-version
 javac -nowarn -Xlint:-options --release 8 -encoding UTF-8 -classpath "$JAVAC_CP" \

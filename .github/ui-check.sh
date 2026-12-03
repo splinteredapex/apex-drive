@@ -52,24 +52,35 @@ resumed | tee -a $OUT/log.txt
 # 2. Setup screen.
 tap_text "Settings" && sleep 3 && shot 02-setup
 
-# 3. Grant what the setup screen asks for, then look again.
-adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
-adb shell dumpsys deviceidle whitelist +$PKG > /dev/null
-adb shell input keyevent KEYCODE_BACK; sleep 1
-tap_text "Settings" && sleep 3 && shot 03-setup-done
+# 3. Overlay permission stays OFF: auto-open must work without it.
+log "overlay permission: $(adb shell appops get $PKG SYSTEM_ALERT_WINDOW)"
 
-# 4. Auto-open test: tap Test, go home, check Apex Drive comes back by itself.
+# 4. Auto-open test: tap Test, go home, check Apex Drive comes back by itself (via car mode).
 for i in 1 2 3 4 5; do
-  adb shell input swipe 500 1800 500 600 300; sleep 1
   adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
   adb shell cat /sdcard/ui.xml | grep -q 'text="Test"' && break
+  adb shell input swipe 500 1800 500 600 300; sleep 1
 done
+shot 03-settings-drive
 tap_text "Test" && sleep 1
 adb shell input keyevent KEYCODE_HOME
 sleep 9
 R=$(resumed); log "after auto-open: $R"
+if echo "$R" | grep -qi "resolver\|chooser"; then
+  log "a 'which app' chooser appeared; picking Apex Drive, Always"
+  shot 04a-chooser
+  tap_text "Apex Drive"; sleep 1; tap_text "Always"; sleep 3
+  R=$(resumed); log "after chooser: $R"
+fi
 if echo "$R" | grep -q "$PKG/.MainActivity"; then log "PASS: auto-open brought Apex Drive to the front"; else log "FAIL: auto-open did not open Apex Drive"; fi
+log "ui mode: $(adb shell cmd uimode car)"
 shot 04-after-auto-open
+
+# Home and Back during drive mode should stay on Apex Drive.
+adb shell input keyevent KEYCODE_HOME; sleep 3
+R=$(resumed); if echo "$R" | grep -q "$PKG/.MainActivity"; then log "PASS: Home returns to Apex Drive in drive mode"; else log "FAIL: Home left Apex Drive: $R"; fi
+adb shell input keyevent KEYCODE_BACK; sleep 2
+R=$(resumed); if echo "$R" | grep -q "$PKG/.MainActivity"; then log "PASS: Back stays on Apex Drive in drive mode"; else log "FAIL: Back left Apex Drive: $R"; fi
 
 # Extras: now-playing access and a GPS fix moving at 60 knots (69 mph) heading NE.
 adb shell cmd notification allow_listener $PKG/$PKG.MediaListener
@@ -135,6 +146,7 @@ else
   log "skip: no root for night-mode check"
 fi
 
+adb shell cmd uimode car no
 adb logcat -d -s AndroidRuntime:E ActivityTaskManager:W > $OUT/logcat.txt 2>&1 || true
 grep -q "FATAL EXCEPTION" $OUT/logcat.txt && log "FAIL: app crashed (see logcat.txt)" || log "PASS: no crashes"
 exit 0

@@ -7,7 +7,6 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Insets;
-import android.graphics.Typeface;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -32,9 +31,11 @@ import android.widget.Toast;
 
 import java.lang.ref.WeakReference;
 
-/** The full-screen driving home screen. */
+/** The full-screen driving screen. */
 public class MainActivity extends Activity {
     private static WeakReference<MainActivity> current = new WeakReference<>(null);
+    /** Set by the car-connection receiver just before car mode opens this screen. */
+    static volatile boolean pendingCarStart;
     private static final String TILE_VOICE = "voice";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -52,7 +53,6 @@ public class MainActivity extends Activity {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (Ui.update(MainActivity.this)) buildUi();
-            Ui.applyBrightness(MainActivity.this);
             if (System.currentTimeMillis() - lastFixAt > 6000) showSpeed(null);
             handler.postDelayed(this, 30_000);
         }
@@ -86,14 +86,12 @@ public class MainActivity extends Activity {
         nowPlaying = new NowPlaying(this);
         Ui.update(this);
         buildUi();
-        handleCarStart(getIntent());
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        handleCarStart(intent);
     }
 
     @Override
@@ -102,11 +100,14 @@ public class MainActivity extends Activity {
         resumed = true;
         goImmersive();
         if (Ui.update(this)) buildUi(); else refresh();
-        Ui.applyBrightness(this);
         nowPlaying.start();
         startLocation();
         handler.removeCallbacks(tick);
         handler.postDelayed(tick, 30_000);
+        if (pendingCarStart) {
+            pendingCarStart = false;
+            onCarStart();
+        }
     }
 
     @Override
@@ -119,6 +120,14 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        // In drive mode this is the home screen: Back stays here.
+        if (DriveMode.isOn(this)) return;
+        super.onBackPressed();
+    }
+
+    @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) goImmersive();
@@ -128,7 +137,7 @@ public class MainActivity extends Activity {
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         buildUi();
-        if (resumed) { nowPlaying.stop(); nowPlaying.start(); }
+        if (resumed) { nowPlaying.stop(); nowPlaying.start(); startLocation(); }
     }
 
     @Override
@@ -138,10 +147,8 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
-    /** When opened because the car connected: resume music, then open the chosen app. */
-    private void handleCarStart(Intent intent) {
-        if (intent == null || !intent.getBooleanExtra(CarConnectionReceiver.EXTRA_FROM_CAR, false)) return;
-        intent.removeExtra(CarConnectionReceiver.EXTRA_FROM_CAR);
+    /** Opened because the car connected: resume music, then open the chosen app. */
+    private void onCarStart() {
         if (Prefs.resumeMusicOnConnect(this)) {
             handler.postDelayed(new Runnable() {
                 @Override public void run() { NowPlaying.sendMediaKey(MainActivity.this, KeyEvent.KEYCODE_MEDIA_PLAY); }
@@ -172,7 +179,7 @@ public class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackground(Ui.carbon(this));
         getWindow().getDecorView().setBackgroundColor(Ui.BG);
-        final int pad = Ui.dp(this, land ? 12 : 16);
+        final int pad = Ui.dp(this, land ? 14 : 18);
         root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
             @Override public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
                 Insets cut = insets.getInsetsIgnoringVisibility(WindowInsets.Type.displayCutout());
@@ -183,24 +190,24 @@ public class MainActivity extends Activity {
 
         speedBlock = buildSpeed(land);
         root.addView(buildTopBar(land), new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, land ? 64 : 76)));
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 56)));
         if (!land) {
             LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            slp.topMargin = Ui.dp(this, 12);
+            slp.topMargin = Ui.dp(this, 8);
             root.addView(speedBlock, slp);
         }
 
-        setupBanner = Ui.text(this, "", 17, Ui.ON_ACCENT, true);
-        setupBanner.setBackground(Ui.pressable(this, Ui.LOGGER, 18));
-        setupBanner.setPadding(Ui.dp(this, 20), Ui.dp(this, 12), Ui.dp(this, 20), Ui.dp(this, 12));
-        setupBanner.setMinHeight(Ui.dp(this, 52));
+        setupBanner = Ui.text(this, "", 15, Ui.ACCENT, 500);
+        setupBanner.setBackground(Ui.pressableOutline(this, Ui.withAlpha(Ui.ACCENT, 0x99), 14));
+        setupBanner.setPadding(Ui.dp(this, 18), Ui.dp(this, 14), Ui.dp(this, 18), Ui.dp(this, 14));
         setupBanner.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openSettings(); }
         });
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         blp.topMargin = Ui.dp(this, 10);
+        blp.leftMargin = blp.rightMargin = Ui.dp(this, 5);
         root.addView(setupBanner, blp);
 
         tiles = new LinearLayout(this);
@@ -212,9 +219,9 @@ public class MainActivity extends Activity {
 
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        nlp.topMargin = Ui.dp(this, 6);
-        nlp.leftMargin = nlp.rightMargin = Ui.dp(this, 6);
-        root.addView(nowPlaying.build(land), nlp);
+        nlp.topMargin = Ui.dp(this, 5);
+        nlp.leftMargin = nlp.rightMargin = Ui.dp(this, 5);
+        root.addView(nowPlaying.build(), nlp);
 
         setContentView(root);
         refresh();
@@ -224,21 +231,27 @@ public class MainActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(Ui.dp(this, 5), 0, Ui.dp(this, 5), 0);
 
         LinearLayout clocks = new LinearLayout(this);
         clocks.setOrientation(LinearLayout.VERTICAL);
         TextClock time = new TextClock(this);
         time.setFormat12Hour("h:mm");
         time.setFormat24Hour("HH:mm");
-        time.setTextSize(land ? 38 : 44);
+        time.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30);
         time.setTextColor(Ui.TEXT);
-        time.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        time.setTypeface(Ui.font(this, 300));
+        time.setFontFeatureSettings("tnum");
         time.setIncludeFontPadding(false);
         TextClock date = new TextClock(this);
-        date.setFormat12Hour("EEEE d MMMM");
-        date.setFormat24Hour("EEEE d MMMM");
-        date.setTextSize(15);
+        date.setFormat12Hour("EEE d MMM");
+        date.setFormat24Hour("EEE d MMM");
+        date.setAllCaps(true);
+        date.setLetterSpacing(0.14f);
+        date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        date.setTypeface(Ui.font(this, 600));
         date.setTextColor(Ui.TEXT_DIM);
+        date.setPadding(0, Ui.dp(this, 4), 0, 0);
         clocks.addView(time);
         clocks.addView(date);
         bar.addView(clocks, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -246,38 +259,31 @@ public class MainActivity extends Activity {
         if (land) {
             LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
-            slp.rightMargin = Ui.dp(this, 20);
+            slp.rightMargin = Ui.dp(this, 28);
             bar.addView(speedBlock, slp);
         }
 
         ImageView cog = new ImageView(this);
         cog.setImageResource(R.drawable.ic_cog);
         cog.setColorFilter(Ui.TEXT_DIM);
-        int cp = Ui.dp(this, 13);
+        int cp = Ui.dp(this, 12);
         cog.setPadding(cp, cp, cp, cp);
-        cog.setBackground(Ui.pressablePanel(this, 18));
+        cog.setBackground(Ui.pressable(this, 0x00000000, 24));
         cog.setContentDescription("Settings");
         cog.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openSettings(); }
         });
-        int cs = Ui.dp(this, 52);
+        int cs = Ui.dp(this, 48);
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(cs, cs);
-        clp.rightMargin = Ui.dp(this, 12);
+        clp.rightMargin = Ui.dp(this, 8);
         bar.addView(cog, clp);
 
-        LinearLayout sos = new LinearLayout(this);
-        sos.setOrientation(LinearLayout.HORIZONTAL);
+        TextView sos = Ui.text(this, "SOS", 15, 0xFFFFFFFF, 700);
+        sos.setLetterSpacing(0.18f);
         sos.setGravity(Gravity.CENTER);
-        sos.setBackground(Ui.pressable(this, Ui.SOS, 20));
-        sos.setPadding(Ui.dp(this, 18), 0, Ui.dp(this, 22), 0);
+        sos.setBackground(Ui.pressable(this, Ui.SOS, 14));
+        sos.setPadding(Ui.dp(this, 22), 0, Ui.dp(this, 22), 0);
         sos.setContentDescription("SOS: navigate to Noble's Hospital");
-        ImageView cross = new ImageView(this);
-        cross.setImageResource(R.drawable.ic_hospital);
-        cross.setColorFilter(0xFFFFFFFF);
-        LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams(Ui.dp(this, 30), Ui.dp(this, 30));
-        xlp.rightMargin = Ui.dp(this, 10);
-        sos.addView(cross, xlp);
-        sos.addView(Ui.text(this, "SOS", 25, 0xFFFFFFFF, true));
         sos.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
@@ -285,52 +291,47 @@ public class MainActivity extends Activity {
                 Apps.navigateTo(MainActivity.this, Prefs.SOS_DESTINATION);
             }
         });
-        bar.addView(sos, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, land ? 56 : 64)));
+        bar.addView(sos, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 48)));
         return bar;
     }
 
-    /** Speed and heading. Its own strip in portrait; part of the top bar in landscape. */
+    /** Instrument-style speed readout. Hero element in portrait; inline in landscape. */
     private View buildSpeed(boolean land) {
         LinearLayout s = new LinearLayout(this);
         s.setOrientation(LinearLayout.HORIZONTAL);
-        s.setGravity(Gravity.CENTER_VERTICAL | (land ? Gravity.CENTER_HORIZONTAL : Gravity.START));
-        if (!land) {
-            s.setBackground(Ui.panel(this, 20));
-            s.setPadding(Ui.dp(this, 20), Ui.dp(this, 10), Ui.dp(this, 20), Ui.dp(this, 10));
-        }
-        speedValue = Ui.text(this, "--", land ? 38 : 40, Ui.TEXT, true);
-        speedValue.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-        speedValue.setMinWidth(Ui.dp(this, 64));
-        speedValue.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        speedUnit = Ui.text(this, Prefs.useMph(this) ? "mph" : "km/h", 16, Ui.TEXT_DIM, true);
-        speedUnit.setPadding(Ui.dp(this, 8), Ui.dp(this, 10), 0, 0);
-        heading = Ui.text(this, "", land ? 18 : 20, Ui.LOGGER, true);
-        heading.setPadding(Ui.dp(this, land ? 16 : 0), 0, 0, 0);
+        s.setGravity(Gravity.BOTTOM | (land ? Gravity.END : Gravity.START));
+        s.setPadding(Ui.dp(this, land ? 0 : 5), 0, Ui.dp(this, land ? 0 : 5), 0);
+
+        speedValue = Ui.text(this, "--", land ? 44 : 96, Ui.TEXT, 200);
+        speedValue.setFontFeatureSettings("tnum");
+        speedValue.setLetterSpacing(-0.03f);
         s.addView(speedValue);
-        s.addView(speedUnit);
-        if (land) {
-            s.addView(heading);
-        } else {
-            View spacer = new View(this);
-            s.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
-            s.addView(heading);
-        }
+
+        LinearLayout side = new LinearLayout(this);
+        side.setOrientation(LinearLayout.VERTICAL);
+        side.setPadding(Ui.dp(this, 10), 0, 0, Ui.dp(this, land ? 6 : 16));
+        speedUnit = Ui.label(this, Prefs.useMph(this) ? "mph" : "km/h", Ui.ACCENT);
+        heading = Ui.label(this, "", Ui.TEXT_DIM);
+        heading.setPadding(0, Ui.dp(this, 6), 0, 0);
+        side.addView(speedUnit);
+        side.addView(heading);
+        s.addView(side);
         return s;
     }
 
     private void showSpeed(Location l) {
         if (speedValue == null) return;
         boolean mph = Prefs.useMph(this);
-        speedUnit.setText(mph ? "mph" : "km/h");
+        speedUnit.setText(mph ? "MPH" : "KM/H");
         if (l == null || !l.hasSpeed()) {
             speedValue.setText("--");
-            heading.setText(hasLocation() ? "Waiting for GPS" : "");
+            heading.setText(hasLocation() ? "NO GPS" : "");
             return;
         }
         double v = l.getSpeed() * (mph ? 2.23694 : 3.6);
         speedValue.setText(String.valueOf(v < 1 ? 0 : Math.round(v)));
         if (l.hasBearing() && v >= 3) {
-            heading.setText(compass(l.getBearing()) + "  " + Math.round(l.getBearing()) + "°");
+            heading.setText(compass(l.getBearing()) + "  " + String.format(java.util.Locale.ROOT, "%03d°", Math.round(l.getBearing()) % 360));
         } else {
             heading.setText("");
         }
@@ -369,10 +370,10 @@ public class MainActivity extends Activity {
             row2 = row();
             tiles.addView(row2, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         }
-        addTile(row1, Prefs.TILE_MAPS, "Maps", R.drawable.ic_nav, Ui.MAPS, land);
-        addTile(row1, Prefs.TILE_MUSIC, "Music", R.drawable.ic_music, Ui.MUSIC, land);
-        addTile(row2, Prefs.TILE_LOGGER, "Apex Logger", R.drawable.ic_timer, Ui.LOGGER, land);
-        addTile(row2, TILE_VOICE, "Voice", R.drawable.ic_mic, Ui.VOICE, land);
+        addTile(row1, Prefs.TILE_MAPS, "Navigate", R.drawable.ic_nav);
+        addTile(row1, Prefs.TILE_MUSIC, "Music", R.drawable.ic_music);
+        addTile(row2, Prefs.TILE_LOGGER, "Apex Logger", R.drawable.ic_timer);
+        addTile(row2, TILE_VOICE, "Voice", R.drawable.ic_mic);
     }
 
     private LinearLayout row() {
@@ -381,39 +382,35 @@ public class MainActivity extends Activity {
         return r;
     }
 
-    private void addTile(LinearLayout parent, final String tile, final String title, int iconRes, int accent, boolean land) {
-        LinearLayout t = new LinearLayout(this);
-        t.setOrientation(LinearLayout.VERTICAL);
-        t.setGravity(Gravity.CENTER);
-        t.setBackground(Ui.pressablePanel(this, 28));
-        int p = Ui.dp(this, 14);
+    /** Card: line icon top-left, name and app bottom-left. */
+    private void addTile(LinearLayout parent, final String tile, final String title, int iconRes) {
+        FrameLayout t = new FrameLayout(this);
+        t.setBackground(Ui.pressablePanel(this, 18));
+        int p = Ui.dp(this, 18);
         t.setPadding(p, p, p, p);
         t.setTag(tile);
 
-        FrameLayout badge = new FrameLayout(this);
-        badge.setBackground(Ui.circle(Ui.withAlpha(accent, 0x2E)));
         ImageView icon = new ImageView(this);
         icon.setImageResource(iconRes);
-        icon.setColorFilter(accent);
-        int badgeSize = Ui.dp(this, land ? 76 : 96);
-        int iconSize = Ui.dp(this, land ? 42 : 52);
-        badge.addView(icon, new FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER));
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(badgeSize, badgeSize);
-        blp.bottomMargin = Ui.dp(this, land ? 10 : 14);
-        t.addView(badge, blp);
+        icon.setColorFilter(Ui.TEXT);
+        int is = Ui.dp(this, 30);
+        t.addView(icon, new FrameLayout.LayoutParams(is, is, Gravity.TOP | Gravity.START));
 
-        TextView name = Ui.text(this, title, land ? 26 : 28, Ui.TEXT, true);
-        name.setGravity(Gravity.CENTER);
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        TextView name = Ui.text(this, title, 21, Ui.TEXT, 600);
+        name.setLetterSpacing(-0.01f);
         name.setMaxLines(1);
-        name.setAutoSizeTextTypeUniformWithConfiguration(16, land ? 26 : 28, 1, TypedValue.COMPLEX_UNIT_SP);
-        t.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, land ? 32 : 36)));
-        TextView sub = Ui.text(this, "", 15, Ui.TEXT_DIM, false);
+        name.setAutoSizeTextTypeUniformWithConfiguration(14, 21, 1, TypedValue.COMPLEX_UNIT_SP);
+        texts.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 28)));
+        TextView sub = Ui.label(this, "", Ui.TEXT_DIM);
         sub.setTag("sub");
-        sub.setGravity(Gravity.CENTER);
         sub.setSingleLine(true);
         sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
         sub.setPadding(0, Ui.dp(this, 4), 0, 0);
-        t.addView(sub, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        texts.addView(sub, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        t.addView(texts, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.START));
 
         t.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -431,7 +428,7 @@ public class MainActivity extends Activity {
         }
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-        int m = Ui.dp(this, 6);
+        int m = Ui.dp(this, 5);
         lp.setMargins(m, m, m, m);
         parent.addView(t, lp);
     }
@@ -458,7 +455,7 @@ public class MainActivity extends Activity {
     }
 
     private void chooseApp(final String tile, final String title, final boolean openAfter) {
-        AppPicker.show(this, "Choose the app for " + title, new AppPicker.Callback() {
+        AppPicker.show(this, "App for " + title, new AppPicker.Callback() {
             @Override public void onPicked(String pkg) {
                 Prefs.setTilePackage(MainActivity.this, tile, pkg);
                 refresh();
@@ -475,22 +472,20 @@ public class MainActivity extends Activity {
                 View t = row.getChildAt(i);
                 String tile = (String) t.getTag();
                 TextView sub = t.findViewWithTag("sub");
-                if (TILE_VOICE.equals(tile)) { sub.setText("Ask Google"); continue; }
-                String pkg = Apps.resolveTile(this, tile);
-                String label = pkg == null ? null : Apps.label(this, pkg);
-                if (label != null) sub.setText(label);
-                else if (Prefs.TILE_LOGGER.equals(tile)) sub.setText("Tap to choose the app");
-                else sub.setText("Phone default");
+                String text;
+                if (TILE_VOICE.equals(tile)) {
+                    text = "Assistant";
+                } else {
+                    String pkg = Apps.resolveTile(this, tile);
+                    String label = pkg == null ? null : Apps.label(this, pkg);
+                    text = label != null ? label : (Prefs.TILE_LOGGER.equals(tile) ? "Tap to choose" : "Phone default");
+                }
+                sub.setText(text.toUpperCase(java.util.Locale.ROOT));
             }
         }
-        int left = SettingsActivity.stepsLeft(this);
-        if (left == 0) {
-            setupBanner.setVisibility(View.GONE);
-        } else {
-            setupBanner.setVisibility(View.VISIBLE);
-            setupBanner.setText("Finish setup so Apex Drive opens by itself: "
-                    + left + (left == 1 ? " step" : " steps") + " left  ›");
-        }
+        boolean needsSetup = !SettingsActivity.hasBluetooth(this);
+        setupBanner.setVisibility(needsSetup ? View.VISIBLE : View.GONE);
+        setupBanner.setText("Allow Nearby devices so Apex Drive opens when your car connects  ›");
     }
 
     private void openSettings() {

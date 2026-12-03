@@ -67,10 +67,10 @@ final class Prefs {
 
     static void setNightMode(Context c, String v) { sp(c).edit().putString("night_mode", v).apply(); }
 
-    /** Screen brightness at full night, 0..1. */
-    static float nightBrightness(Context c) { return sp(c).getFloat("night_brightness", 0.15f); }
+    /** How much the app's own colours darken at full night: 0 = not at all, up to ~0.6. */
+    static float nightDim(Context c) { return sp(c).getFloat("night_dim", 0.3f); }
 
-    static void setNightBrightness(Context c, float v) { sp(c).edit().putFloat("night_brightness", v).apply(); }
+    static void setNightDim(Context c, float v) { sp(c).edit().putFloat("night_dim", v).apply(); }
 
     static boolean useMph(Context c) { return sp(c).getBoolean("mph", true); }
 
