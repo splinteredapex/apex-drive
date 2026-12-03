@@ -85,6 +85,11 @@ final class Prefs {
         sp(c).edit().putLong("lat", Double.doubleToLongBits(lat)).putLong("lon", Double.doubleToLongBits(lon)).apply();
     }
 
+    /** True between the car connecting and disconnecting. */
+    static boolean driving(Context c) { return sp(c).getBoolean("driving", false); }
+
+    static void setDriving(Context c, boolean v) { sp(c).edit().putBoolean("driving", v).apply(); }
+
     static long lastAutoLaunch(Context c) { return sp(c).getLong("last_auto_launch", 0); }
 
     static void setLastAutoLaunch(Context c, long t) { sp(c).edit().putLong("last_auto_launch", t).apply(); }

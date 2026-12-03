@@ -7,6 +7,7 @@
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35" />
 
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-feature android:name="android.software.companion_device_setup" android:required="false" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
@@ -47,12 +48,6 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-            <!-- Makes Apex Drive the phone's home screen while in car mode. -->
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.CAR_DOCK" />
-                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 

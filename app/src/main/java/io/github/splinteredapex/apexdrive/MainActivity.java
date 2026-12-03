@@ -34,8 +34,6 @@ import java.lang.ref.WeakReference;
 /** The full-screen driving screen. */
 public class MainActivity extends Activity {
     private static WeakReference<MainActivity> current = new WeakReference<>(null);
-    /** Set by the car-connection receiver just before car mode opens this screen. */
-    static volatile boolean pendingCarStart;
     private static final String TILE_VOICE = "voice";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -86,12 +84,20 @@ public class MainActivity extends Activity {
         nowPlaying = new NowPlaying(this);
         Ui.update(this);
         buildUi();
+        handleCarStart(getIntent());
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        handleCarStart(intent);
+    }
+
+    private void handleCarStart(Intent intent) {
+        if (intent == null || !intent.getBooleanExtra(CarConnectionReceiver.EXTRA_FROM_CAR, false)) return;
+        intent.removeExtra(CarConnectionReceiver.EXTRA_FROM_CAR);
+        onCarStart();
     }
 
     @Override
@@ -104,10 +110,6 @@ public class MainActivity extends Activity {
         startLocation();
         handler.removeCallbacks(tick);
         handler.postDelayed(tick, 30_000);
-        if (pendingCarStart) {
-            pendingCarStart = false;
-            onCarStart();
-        }
     }
 
     @Override
@@ -122,8 +124,8 @@ public class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        // In drive mode this is the home screen: Back stays here.
-        if (DriveMode.isOn(this)) return;
+        // While the car is connected, Back doesn't close the driving screen.
+        if (Prefs.driving(this)) return;
         super.onBackPressed();
     }
 

@@ -55,32 +55,29 @@ tap_text "Settings" && sleep 3 && shot 02-setup
 # 3. Overlay permission stays OFF: auto-open must work without it.
 log "overlay permission: $(adb shell appops get $PKG SYSTEM_ALERT_WINDOW)"
 
-# 4. Auto-open test: tap Test, go home, check Apex Drive comes back by itself (via car mode).
-for i in 1 2 3 4 5; do
-  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
-  adb shell cat /sdcard/ui.xml | grep -q 'text="Test"' && break
-  adb shell input swipe 500 1800 500 600 300; sleep 1
-done
-shot 03-settings-drive
-tap_text "Test" && sleep 1
-adb shell input keyevent KEYCODE_HOME
-sleep 9
-R=$(resumed); log "after auto-open: $R"
-if echo "$R" | grep -qi "resolver\|chooser"; then
-  log "a 'which app' chooser appeared; picking Apex Drive, Always"
-  shot 04a-chooser
-  tap_text "Apex Drive"; sleep 1; tap_text "Always"; sleep 3
-  R=$(resumed); log "after chooser: $R"
-fi
-if echo "$R" | grep -q "$PKG/.MainActivity"; then log "PASS: auto-open brought Apex Drive to the front"; else log "FAIL: auto-open did not open Apex Drive"; fi
-log "ui mode: $(adb shell cmd uimode car)"
+# 4. Auto-open test. Tap Test, go home, check Apex Drive comes back by itself.
+find_test() {
+  for i in 1 2 3 4 5 6; do
+    adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+    adb shell cat /sdcard/ui.xml | grep -q 'text="Test"' && return 0
+    adb shell input swipe 500 1800 500 700 300; sleep 1
+  done
+}
+auto_open() { # $1 = label
+  adb shell am start -W -n $PKG/.MainActivity > /dev/null; sleep 2
+  tap_text "Settings"; sleep 2
+  find_test
+  tap_text "Test" && sleep 1
+  adb shell input keyevent KEYCODE_HOME
+  sleep 9
+  R=$(resumed); log "auto-open ($1): $R"
+  echo "$R" | grep -q "$PKG/.MainActivity"
+}
+if auto_open "not linked"; then log "NOTE: opened even without the car link"; else log "as expected: Android blocks it before linking"; fi
+adb shell cmd companiondevice associate 0 $PKG 00:11:22:33:44:55 2>&1 | tee -a $OUT/log.txt
+log "associations: $(adb shell cmd companiondevice list 0 2>&1 | head -3)"
+if auto_open "linked"; then log "PASS: auto-open works once linked (no overlay permission)"; else log "FAIL: auto-open blocked even when linked"; fi
 shot 04-after-auto-open
-
-# Home and Back during drive mode should stay on Apex Drive.
-adb shell input keyevent KEYCODE_HOME; sleep 3
-R=$(resumed); if echo "$R" | grep -q "$PKG/.MainActivity"; then log "PASS: Home returns to Apex Drive in drive mode"; else log "FAIL: Home left Apex Drive: $R"; fi
-adb shell input keyevent KEYCODE_BACK; sleep 2
-R=$(resumed); if echo "$R" | grep -q "$PKG/.MainActivity"; then log "PASS: Back stays on Apex Drive in drive mode"; else log "FAIL: Back left Apex Drive: $R"; fi
 
 # Extras: now-playing access and a GPS fix moving at 60 knots (69 mph) heading NE.
 adb shell cmd notification allow_listener $PKG/$PKG.MediaListener
@@ -146,7 +143,6 @@ else
   log "skip: no root for night-mode check"
 fi
 
-adb shell cmd uimode car no
 adb logcat -d -s AndroidRuntime:E ActivityTaskManager:W > $OUT/logcat.txt 2>&1 || true
 grep -q "FATAL EXCEPTION" $OUT/logcat.txt && log "FAIL: app crashed (see logcat.txt)" || log "PASS: no crashes"
 exit 0

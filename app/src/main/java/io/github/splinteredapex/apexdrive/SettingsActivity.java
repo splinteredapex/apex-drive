@@ -78,6 +78,18 @@ public class SettingsActivity extends Activity {
     }
 
     @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == CarLink.REQUEST_CODE && resultCode == RESULT_OK && data != null
+                && android.os.Build.VERSION.SDK_INT >= 33) {
+            android.companion.AssociationInfo info = data.getParcelableExtra(
+                    android.companion.CompanionDeviceManager.EXTRA_ASSOCIATION, android.companion.AssociationInfo.class);
+            if (info != null) CarLink.saved(this, info.getDeviceMacAddress());
+        }
+        render();
+    }
+
+    @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
         render();
@@ -119,13 +131,22 @@ public class SettingsActivity extends Activity {
         list.addView(header);
 
         // Required
-        if (!hasBluetooth(this)) {
-            section("Set up");
-            row("Nearby devices", "Required. Lets Apex Drive see when your car connects. It can't see anything else.",
+        boolean bt = hasBluetooth(this);
+        boolean linked = CarLink.isLinked(this);
+        if (!bt || !linked) section("Set up");
+        if (!bt) {
+            row("1  Nearby devices", "Lets Apex Drive see when your car connects. Nothing else.",
                     "Allow", new Runnable() {
                         @Override public void run() {
                             requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 1);
                         }
+                    }, false);
+        }
+        if (!linked) {
+            row((bt ? "" : "2  ") + "Link your car", "Do this in the car with it switched on. Android asks once to link Apex Drive "
+                            + "to \u201C" + Prefs.carName(this) + "\u201D; that's what lets it open by itself.",
+                    "Link", new Runnable() {
+                        @Override public void run() { CarLink.link(SettingsActivity.this); }
                     }, false);
         }
 
@@ -152,22 +173,14 @@ public class SettingsActivity extends Activity {
         toggle("Close when the car disconnects", Prefs.closeOnDisconnect(this), new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton b, boolean on) { Prefs.setCloseOnDisconnect(SettingsActivity.this, on); }
         });
-        if (DriveMode.isOn(this)) {
-            row("Drive mode is on", "Home returns to Apex Drive. It ends by itself when the car disconnects.",
-                    "End", new Runnable() {
-                        @Override public void run() {
-                            DriveMode.stop(SettingsActivity.this);
-                            new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
-                                @Override public void run() { render(); }
-                            }, 600);
-                        }
-                    }, false);
-        } else {
-            row("Test drive mode", "Tap, then go to your home screen. Drive mode starts in 5 seconds, as if the car connected. "
-                            + "If Android asks which app to use, pick Apex Drive and tap Always.",
-                    "Test", new Runnable() {
-                        @Override public void run() { testDriveMode(); }
-                    }, false);
+        row("Test auto-open", "Tap, then go to your home screen. Apex Drive opens in 5 seconds, as if the car connected.",
+                "Test", new Runnable() {
+                    @Override public void run() { testDriveMode(); }
+                }, false);
+        if (linked) {
+            row("Linked to your car", "Unlink if you change car.", "Unlink", new Runnable() {
+                @Override public void run() { CarLink.unlink(SettingsActivity.this); render(); }
+            }, true);
         }
 
         // Default apps
@@ -237,7 +250,7 @@ public class SettingsActivity extends Activity {
         row("Destination", "Noble's Hospital, Strang, Braddan. One tap starts driving directions.", null, null, false);
 
         TextView foot = Ui.text(this, "Apex Drive " + versionName()
-                + "\nUses Nearby devices only. Location and track info only if you turn them on. No internet access.",
+                + "\nUses Nearby devices and a link to your car. Location and track info only if you turn them on. No internet access.",
                 12, Ui.TEXT_FAINT, 400);
         foot.setLineSpacing(Ui.dp(this, 4), 1f);
         foot.setPadding(Ui.dp(this, 4), Ui.dp(this, 28), 0, Ui.dp(this, 8));
@@ -416,12 +429,14 @@ public class SettingsActivity extends Activity {
     }
 
     private void testDriveMode() {
-        Toast.makeText(this, "Go to your home screen now. Drive mode starts in 5 seconds.", Toast.LENGTH_LONG).show();
+        Toast.makeText(this, "Go to your home screen now. Apex Drive opens in 5 seconds.", Toast.LENGTH_LONG).show();
         final Context app = getApplicationContext();
         new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
             @Override public void run() {
                 Prefs.setLastAutoLaunch(app, 0);
                 CarConnectionReceiver.onCarConnected(app);
+                // A test isn't a real drive: don't lock Back.
+                Prefs.setDriving(app, false);
             }
         }, 5000);
     }

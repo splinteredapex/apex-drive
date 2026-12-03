@@ -11,7 +11,7 @@ import android.os.Build;
 
 import java.util.Locale;
 
-/** Wakes when a Bluetooth device connects or disconnects. If it's the car, starts or ends drive mode. */
+/** Wakes when a Bluetooth device connects or disconnects. If it's the car, opens or closes Apex Drive. */
 public class CarConnectionReceiver extends BroadcastReceiver {
     static final String EXTRA_FROM_CAR = "from_car";
 
@@ -45,15 +45,20 @@ public class CarConnectionReceiver extends BroadcastReceiver {
         // Several Bluetooth events arrive per connection; act on the first only.
         if (now - Prefs.lastAutoLaunch(context) < 20_000) return;
         Prefs.setLastAutoLaunch(context, now);
-        MainActivity.pendingCarStart = true;
-        // Car mode: Android itself opens the car home screen (Apex Drive).
-        DriveMode.start(context);
+        Prefs.setDriving(context, true);
+        // Allowed from the background because Apex Drive is linked to the car (companion device).
+        Intent open = new Intent(context, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                .putExtra(EXTRA_FROM_CAR, true);
+        try {
+            context.startActivity(open);
+        } catch (RuntimeException ignored) {
+        }
     }
 
     static void onCarDisconnected(Context context) {
         Prefs.setLastAutoLaunch(context, 0);
-        MainActivity.pendingCarStart = false;
-        DriveMode.stop(context);
+        Prefs.setDriving(context, false);
         if (Prefs.closeOnDisconnect(context)) MainActivity.closeIfOpen();
     }
 

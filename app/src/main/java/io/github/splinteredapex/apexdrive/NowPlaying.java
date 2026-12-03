@@ -213,7 +213,7 @@ final class NowPlaying {
             String pkg = Apps.resolveTile(activity, Prefs.TILE_MUSIC);
             String app = pkg == null ? null : Apps.label(activity, pkg);
             title.setText(app != null ? app : "Music");
-            artist.setText(hasAccess(activity) ? "Press play to resume" : "Allow “Now playing” in setup to see the track");
+            artist.setText("Press play to resume");
         }
         if (bmp != null) {
             art.setImageBitmap(bmp);
