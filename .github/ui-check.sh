@@ -33,6 +33,7 @@ PY
 }
 
 adb install -r -g build/apex-drive.apk 2>&1 | tee -a $OUT/log.txt
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
 
