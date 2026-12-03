@@ -38,7 +38,7 @@ final class AppPicker {
                 row.addView(icon, ilp);
                 TextView label;
                 if (i == 0) {
-                    icon.setImageResource(R.drawable.ic_tune);
+                    icon.setImageResource(R.drawable.ic_cog);
                     icon.setColorFilter(Ui.TEXT_DIM);
                     label = Ui.text(a, "Automatic (best match)", 20, Ui.TEXT_DIM, false);
                 } else {

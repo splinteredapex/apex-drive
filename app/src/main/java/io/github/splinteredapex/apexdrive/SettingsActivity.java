@@ -8,6 +8,7 @@ import android.app.NotificationManager;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
@@ -40,6 +41,7 @@ import java.util.Set;
 /** One-screen setup: permissions, which Bluetooth device is the car, and what each tile opens. */
 public class SettingsActivity extends Activity {
     private LinearLayout list;
+    private ScrollView scroll;
 
     static boolean hasBluetooth(Context c) {
         return c.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
@@ -72,6 +74,7 @@ public class SettingsActivity extends Activity {
         getWindow().setDecorFitsSystemWindows(false);
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(Ui.BG);
+        this.scroll = scroll;
         scroll.setFillViewport(true);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -109,6 +112,10 @@ public class SettingsActivity extends Activity {
     }
 
     private void render() {
+        Ui.update(this);
+        Ui.applyBrightness(this);
+        scroll.setBackground(Ui.carbon(this));
+        getWindow().getDecorView().setBackgroundColor(Ui.BG);
         list.removeAllViews();
 
         LinearLayout header = new LinearLayout(this);
@@ -116,12 +123,12 @@ public class SettingsActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL);
         TextView back = Ui.text(this, "‹  Done", 20, Ui.TEXT, true);
         back.setPadding(Ui.dp(this, 18), 0, Ui.dp(this, 22), 0);
-        back.setBackground(Ui.pressable(this, Ui.SURFACE, 18));
+        back.setBackground(Ui.pressablePanel(this, 18));
         back.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { finish(); }
         });
         header.addView(back, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(this, 56)));
-        TextView title = Ui.text(this, "Setup", 30, Ui.TEXT, true);
+        TextView title = Ui.text(this, "Settings", 30, Ui.TEXT, true);
         title.setPadding(Ui.dp(this, 20), 0, 0, 0);
         header.addView(title);
         list.addView(header);
@@ -165,6 +172,74 @@ public class SettingsActivity extends Activity {
                     }
                 });
 
+        section("Extras", "Optional. Each one turns on a feature.");
+        step(NowPlaying.hasAccess(this), "Now playing",
+                "Shows the song and artwork on the main screen. In the list, switch on Apex Drive. If it's greyed out: App info \u2192 \u22EE \u2192 Allow restricted settings.",
+                "Open", new Runnable() {
+                    @Override public void run() {
+                        Intent i = new Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                                        new ComponentName(SettingsActivity.this, MediaListener.class).flattenToString());
+                        try {
+                            startActivity(i);
+                        } catch (RuntimeException e) {
+                            startSafely(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+                        }
+                    }
+                });
+        step(hasLocation(this), "Location",
+                "For your speed and heading, and so night mode knows exactly when it gets dark where you are.",
+                "Allow", new Runnable() {
+                    @Override public void run() {
+                        requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION}, 3);
+                    }
+                });
+
+        section("When the car connects", null);
+        toggle("Resume music", Prefs.resumeMusicOnConnect(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                Prefs.setResumeMusicOnConnect(SettingsActivity.this, on);
+            }
+        });
+        final String[] openKeys = {Prefs.OPEN_NOTHING, Prefs.TILE_MAPS, Prefs.TILE_LOGGER};
+        final String[] openNames = {"Nothing, stay on Apex Drive", "Maps", "Apex Logger"};
+        row("Then open", openNames[indexOf(openKeys, Prefs.openOnConnect(this))], "Change", new Runnable() {
+            @Override public void run() {
+                choose("After connecting, open", openNames, indexOf(openKeys, Prefs.openOnConnect(SettingsActivity.this)),
+                        new Chosen() {
+                            @Override public void on(int i) { Prefs.setOpenOnConnect(SettingsActivity.this, openKeys[i]); }
+                        });
+            }
+        });
+
+        section("Display", null);
+        final String[] nightKeys = {Prefs.NIGHT_AUTO, Prefs.NIGHT_DAY, Prefs.NIGHT_NIGHT};
+        final String[] nightNames = {"Automatic: follows sunset and sunrise", "Always day", "Always night"};
+        row("Night mode", nightNames[indexOf(nightKeys, Prefs.nightMode(this))]
+                        + ". After dark the screen dims and the colours turn warm.", "Change", new Runnable() {
+            @Override public void run() {
+                choose("Night mode", nightNames, indexOf(nightKeys, Prefs.nightMode(SettingsActivity.this)), new Chosen() {
+                    @Override public void on(int i) { Prefs.setNightMode(SettingsActivity.this, nightKeys[i]); }
+                });
+            }
+        });
+        final float[] levels = {0.05f, 0.15f, 0.3f};
+        final String[] levelNames = {"Very dim", "Dim", "Medium"};
+        int li = 1;
+        for (int i = 0; i < levels.length; i++) if (Math.abs(levels[i] - Prefs.nightBrightness(this)) < 0.01f) li = i;
+        final int current = li;
+        row("Brightness at night", levelNames[li], "Change", new Runnable() {
+            @Override public void run() {
+                choose("Brightness at night", levelNames, current, new Chosen() {
+                    @Override public void on(int i) { Prefs.setNightBrightness(SettingsActivity.this, levels[i]); }
+                });
+            }
+        });
+        toggle("Speed in mph (off for km/h)", Prefs.useMph(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton b, boolean on) { Prefs.setUseMph(SettingsActivity.this, on); }
+        });
+
         section("Your car", null);
         String addr = Prefs.carAddress(this);
         row("Bluetooth device", "“" + Prefs.carName(this) + "”"
@@ -183,7 +258,7 @@ public class SettingsActivity extends Activity {
                     @Override public void run() { testAutoOpen(); }
                 });
 
-        section("Tiles", "Tip: long-press any tile on the main screen to change it too.");
+        section("Default apps", "Tip: long-press a tile on the main screen to change it too.");
         tileRow(Prefs.TILE_MAPS, "Maps");
         tileRow(Prefs.TILE_MUSIC, "Music");
         tileRow(Prefs.TILE_LOGGER, "Apex Logger");
@@ -195,6 +270,31 @@ public class SettingsActivity extends Activity {
         TextView ver = Ui.text(this, "Apex Drive " + versionName(), 14, Ui.TEXT_DIM, false);
         ver.setPadding(0, Ui.dp(this, 24), 0, 0);
         list.addView(ver);
+    }
+
+    static boolean hasLocation(Context c) {
+        return c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private interface Chosen { void on(int index); }
+
+    private static int indexOf(String[] keys, String v) {
+        for (int i = 0; i < keys.length; i++) if (keys[i].equals(v)) return i;
+        return 0;
+    }
+
+    private void choose(String title, String[] names, int checked, final Chosen cb) {
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(title)
+                .setSingleChoiceItems(names, checked, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        cb.on(which);
+                        d.dismiss();
+                        render();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private void section(String title, String sub) {
@@ -220,7 +320,7 @@ public class SettingsActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackground(Ui.rounded(this, Ui.SURFACE, 20));
+        row.setBackground(Ui.panel(this, 20));
         int p = Ui.dp(this, 18);
         row.setPadding(p, p, p, p);
         row.setMinimumHeight(Ui.dp(this, 80));
@@ -237,7 +337,7 @@ public class SettingsActivity extends Activity {
         row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         if (action != null && r != null) {
-            TextView b = Ui.text(this, action, 18, Ui.BG, true);
+            TextView b = Ui.text(this, action, 18, Ui.ON_ACCENT, true);
             b.setGravity(Gravity.CENTER);
             b.setBackground(Ui.pressable(this, Ui.LOGGER, 16));
             b.setPadding(Ui.dp(this, 20), 0, Ui.dp(this, 20), 0);
@@ -262,7 +362,7 @@ public class SettingsActivity extends Activity {
         s.setTextColor(Ui.TEXT);
         s.setChecked(on);
         s.setOnCheckedChangeListener(l);
-        s.setBackground(Ui.rounded(this, Ui.SURFACE, 20));
+        s.setBackground(Ui.panel(this, 20));
         int p = Ui.dp(this, 18);
         s.setPadding(p, p, p, p);
         s.setMinHeight(Ui.dp(this, 80));

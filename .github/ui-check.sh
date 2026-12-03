@@ -67,10 +67,20 @@ R=$(resumed); log "after auto-open: $R"
 if echo "$R" | grep -q "$PKG/.MainActivity"; then log "PASS: auto-open brought Apex Drive to the front"; else log "FAIL: auto-open did not open Apex Drive"; fi
 shot 04-after-auto-open
 
+# Extras: now-playing access and a GPS fix moving at 60 knots (69 mph) heading NE.
+adb shell cmd notification allow_listener $PKG/$PKG.MediaListener
+send_gps() {
+  local body="GPRMC,$(date -u +%H%M%S).00,A,5409.000,N,00428.800,W,060.0,045.0,$(date -u +%d%m%y),,,A"
+  local sum=$(python3 -c "import functools,sys;print('%02X'%functools.reduce(lambda a,c:a^ord(c),sys.argv[1],0))" "$body")
+  adb emu geo nmea "\$$body*$sum" > /dev/null
+}
+
 # 5. Portrait and landscape main screen.
-adb shell am start -W -n $PKG/.MainActivity > /dev/null; sleep 3
+adb shell am start -W -n $PKG/.MainActivity > /dev/null; sleep 2
+for i in 1 2 3 4; do send_gps; sleep 1; done
 shot 05-main-portrait
-adb shell settings put system user_rotation 1; sleep 4
+adb shell settings put system user_rotation 1; sleep 2
+for i in 1 2 3; do send_gps; sleep 1; done
 shot 06-main-landscape
 adb shell settings put system user_rotation 0; sleep 3
 
@@ -82,6 +92,32 @@ adb shell am start -W -n $PKG/.MainActivity > /dev/null; sleep 2
 # 7. SOS: should hand a navigation request to a maps app (or show a message if none is installed).
 tap_text "SOS: navigate to Noble's Hospital"; sleep 4
 R=$(resumed); log "after SOS: $R"; shot 08-after-sos
+
+# 8. Night mode (forced on through the app's settings file).
+adb shell am force-stop $PKG
+if adb root > /dev/null 2>&1; then
+  sleep 3
+  cat > $OUT/prefs.xml <<'XML'
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="night_mode">night</string>
+</map>
+XML
+  adb push $OUT/prefs.xml /data/local/tmp/apexdrive.xml > /dev/null
+  U=$(adb shell stat -c %u /data/data/$PKG | tr -d '\r')
+  adb shell mkdir -p /data/data/$PKG/shared_prefs
+  adb shell cp /data/local/tmp/apexdrive.xml /data/data/$PKG/shared_prefs/apexdrive.xml
+  adb shell chown -R $U:$U /data/data/$PKG/shared_prefs
+  adb shell am start -W -n $PKG/.MainActivity > /dev/null; sleep 2
+  for i in 1 2 3; do send_gps; sleep 1; done
+  shot 09-night-portrait
+  adb shell settings put system user_rotation 1; sleep 3
+  shot 10-night-landscape
+  adb shell settings put system user_rotation 0; sleep 3
+  tap_text "Settings" && sleep 3 && shot 11-settings-night
+else
+  log "skip: no root for night-mode check"
+fi
 
 adb logcat -d -s AndroidRuntime:E ActivityTaskManager:W > $OUT/logcat.txt 2>&1 || true
 grep -q "FATAL EXCEPTION" $OUT/logcat.txt && log "FAIL: app crashed (see logcat.txt)" || log "PASS: no crashes"

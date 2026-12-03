@@ -46,6 +46,45 @@ final class Prefs {
         sp(c).edit().putString("tile_" + tile, pkg).apply();
     }
 
+    // When the car connects.
+    static final String OPEN_NOTHING = "none";
+
+    static boolean resumeMusicOnConnect(Context c) { return sp(c).getBoolean("resume_music", true); }
+
+    static void setResumeMusicOnConnect(Context c, boolean v) { sp(c).edit().putBoolean("resume_music", v).apply(); }
+
+    /** Which tile to open straight after connecting: none, maps or logger. */
+    static String openOnConnect(Context c) { return sp(c).getString("open_on_connect", OPEN_NOTHING); }
+
+    static void setOpenOnConnect(Context c, String tile) { sp(c).edit().putString("open_on_connect", tile).apply(); }
+
+    // Display.
+    static final String NIGHT_AUTO = "auto";
+    static final String NIGHT_DAY = "day";
+    static final String NIGHT_NIGHT = "night";
+
+    static String nightMode(Context c) { return sp(c).getString("night_mode", NIGHT_AUTO); }
+
+    static void setNightMode(Context c, String v) { sp(c).edit().putString("night_mode", v).apply(); }
+
+    /** Screen brightness at full night, 0..1. */
+    static float nightBrightness(Context c) { return sp(c).getFloat("night_brightness", 0.15f); }
+
+    static void setNightBrightness(Context c, float v) { sp(c).edit().putFloat("night_brightness", v).apply(); }
+
+    static boolean useMph(Context c) { return sp(c).getBoolean("mph", true); }
+
+    static void setUseMph(Context c, boolean v) { sp(c).edit().putBoolean("mph", v).apply(); }
+
+    /** Last known position, for sunrise and sunset. Defaults to Douglas, Isle of Man. */
+    static double lastLat(Context c) { return Double.longBitsToDouble(sp(c).getLong("lat", Double.doubleToLongBits(54.15))); }
+
+    static double lastLon(Context c) { return Double.longBitsToDouble(sp(c).getLong("lon", Double.doubleToLongBits(-4.48))); }
+
+    static void setLastPosition(Context c, double lat, double lon) {
+        sp(c).edit().putLong("lat", Double.doubleToLongBits(lat)).putLong("lon", Double.doubleToLongBits(lon)).apply();
+    }
+
     static long lastAutoLaunch(Context c) { return sp(c).getLong("last_auto_launch", 0); }
 
     static void setLastAutoLaunch(Context c, long t) { sp(c).edit().putLong("last_auto_launch", t).apply(); }
