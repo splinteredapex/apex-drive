@@ -8,7 +8,7 @@ log() { echo "$*" | tee -a $OUT/log.txt; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; log "screenshot: $1"; }
 resumed() { adb shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity' ; }
 tap_text() {
-  tap_once "Wait" > /dev/null 2>&1 || true
+  tap_once "Wait" quiet > /dev/null 2>&1 || true
   tap_once "$1"
 }
 tap_once() {
@@ -31,7 +31,7 @@ for n in (exact or loose)[:1]:
     print((x1 + x2) // 2, (y1 + y2) // 2)
 PY
 )
-  if [ -z "$b" ]; then log "FAIL: could not find '$1' on screen"; return 1; fi
+  if [ -z "$b" ]; then [ -n "${2:-}" ] || log "FAIL: could not find '$1' on screen"; return 1; fi
   adb shell input tap $b
   log "tapped '$1' at $b"
 }

@@ -35,7 +35,10 @@ final class LoggerCard {
     private int inView;
     private int used;
     private long fixAt;
+    private int fixSats;
+    private float fixAccuracy = Float.MAX_VALUE;
     private boolean running;
+    private String shown;
 
     private final GnssStatus.Callback gnss = new GnssStatus.Callback() {
         @Override public void onSatelliteStatusChanged(GnssStatus s) {
@@ -54,6 +57,8 @@ final class LoggerCard {
     private final LocationListener fixes = new LocationListener() {
         @Override public void onLocationChanged(Location l) {
             fixAt = System.currentTimeMillis();
+            fixSats = l.getExtras() == null ? 0 : l.getExtras().getInt("satellites", 0);
+            fixAccuracy = l.hasAccuracy() ? l.getAccuracy() : Float.MAX_VALUE;
             double dLat = Math.abs(l.getLatitude() - Prefs.lastLat(a));
             double dLon = Math.abs(l.getLongitude() - Prefs.lastLon(a));
             if (dLat > 0.05 || dLon > 0.05) Prefs.setLastPosition(a, l.getLatitude(), l.getLongitude());
@@ -111,6 +116,7 @@ final class LoggerCard {
         row.addView(button, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(a, compact ? 60 : 68)));
 
         card.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        shown = null;
         render();
         return card;
     }
@@ -119,8 +125,12 @@ final class LoggerCard {
         return a.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
     }
 
+    /** Satellites used in the fix; some receivers only report the count with the location. */
+    private int inFix() { return Math.max(used, fixSats); }
+
     private boolean ready() {
-        return hasPermission() && used >= MIN_SATS && System.currentTimeMillis() - fixAt < FIX_MAX_AGE;
+        if (!hasPermission() || System.currentTimeMillis() - fixAt >= FIX_MAX_AGE) return false;
+        return inFix() >= MIN_SATS || (used == 0 && fixAccuracy <= 15f);
     }
 
     void start() {
@@ -158,12 +168,16 @@ final class LoggerCard {
         boolean perm = hasPermission();
         boolean gpsOn = lm != null && lm.isProviderEnabled(LocationManager.GPS_PROVIDER);
         boolean ok = ready();
+        // Only touch the views when something changed, so the screen stays idle.
+        String key = perm + "|" + gpsOn + "|" + ok + "|" + inFix() + "|" + inView;
+        if (key.equals(shown)) return;
+        shown = key;
         if (!perm) {
             count.setText("GPS");
             status.setText("Location access needed");
             button.setText("Allow");
         } else {
-            count.setText(used + (inView > 0 ? " / " + inView : ""));
+            count.setText(inFix() + (inView > 0 ? " / " + inView : ""));
             if (!gpsOn) status.setText("Location is off");
             else if (ok) status.setText("Satellites in fix · ready");
             else if (used > 0) status.setText("Satellites in fix · need " + MIN_SATS);

@@ -81,12 +81,21 @@ final class NavCard implements MediaListener.NavListener {
         col.setGravity(Gravity.BOTTOM);
 
         List<String> recents = Prefs.recentPlaces(a);
-        for (int i = 0; i < Math.min(2, recents.size()); i++) {
+        if (recents.isEmpty()) {
+            TextView hint = Ui.text(a, "Say or type a destination.\nThe next turn shows here while you drive.", 15, Ui.TEXT_FAINT, 400);
+            hint.setLineSpacing(Ui.dp(a, 4), 1f);
+            hint.setPadding(Ui.dp(a, 2), 0, 0, Ui.dp(a, 14));
+            col.addView(hint);
+        } else {
+            col.addView(Ui.label(a, "Recent", Ui.TEXT_FAINT));
+        }
+        for (int i = 0; i < Math.min(3, recents.size()); i++) {
             final String place = recents.get(i);
-            TextView r = Ui.text(a, place, 15, Ui.TEXT_DIM, 500);
+            TextView r = Ui.text(a, place, 17, Ui.TEXT_DIM, 500);
             r.setSingleLine(true);
             r.setEllipsize(TextUtils.TruncateAt.END);
-            r.setPadding(Ui.dp(a, 2), Ui.dp(a, 10), 0, Ui.dp(a, 10));
+            r.setBackground(Ui.pressable(a, 0x00000000, 10));
+            r.setPadding(Ui.dp(a, 2), Ui.dp(a, 14), 0, Ui.dp(a, 14));
             r.setCompoundDrawablePadding(Ui.dp(a, 10));
             r.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { go(place); }
