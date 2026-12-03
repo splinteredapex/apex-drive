@@ -1,0 +1,46 @@
+Serving...
+All files should be loaded. Notifying the device.
+Performing Incremental Install
+Success
+Install command complete in 1713 ms
+screenshot: 01-first-launch
+    topResumedActivity=ActivityRecord{3c80167 u0 io.github.splinteredapex.apexdrive/.MainActivity t8}
+tapped 'Settings' at 725 251
+screenshot: 02-setup
+overlay permission: No operations.
+Default mode: default
+tapped 'Settings' at 725 251
+tapped 'Test' at 907 2365
+auto-open (not linked):       topResumedActivity=ActivityRecord{a20afd5 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
+as expected: Android blocks it before linking
+associations: Max ID: 1
+Association ID | Package Name | Mac Address
+1 | io.github.splinteredapex.apexdrive | 00:11:22:33:44:55
+tapped 'Settings' at 725 251
+tapped 'Test' at 907 1952
+auto-open (linked):     topResumedActivity=ActivityRecord{3c80167 u0 io.github.splinteredapex.apexdrive/.MainActivity t8}
+PASS: auto-open works once linked (no overlay permission)
+screenshot: 04-after-auto-open
+screenshot: 05-main-portrait
+screenshot: 06-main-landscape
+logger with fix: text="Start logging" enabled="true" 
+tapped 'Press play to resume' at 658 1608
+after music tap:     topResumedActivity=ActivityRecord{628321c u0 com.google.android.googlequicksearchbox/.GoogleAppImplicitMainInfoGatewayInternal t9}
+screenshot: 07-after-music-tap
+tapped 'Where to?' at 484 1129
+screenshot: 07b-where-to
+after Where to:     topResumedActivity=ActivityRecord{ceb2898 u0 com.google.android.apps.maps/com.google.android.maps.MapsActivity t10}
+screenshot: 07c-navigating
+6 s later:     topResumedActivity=ActivityRecord{3c80167 u0 io.github.splinteredapex.apexdrive/.MainActivity t8}
+PASS: came back after starting navigation
+screenshot: 07d-back-from-nav
+tapped 'SOS: navigate to Noble's Hospital' at 920 251
+after SOS:     topResumedActivity=ActivityRecord{ceb2898 u0 com.google.android.apps.maps/com.google.android.maps.MapsActivity t10}
+screenshot: 08-after-sos
+screenshot: 09-night-portrait
+screenshot: 10-night-landscape
+tapped 'Settings' at 725 251
+screenshot: 11-settings-night
+screenshot: 12-day-portrait
+screenshot: 13-day-landscape
+PASS: no crashes
