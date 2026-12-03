@@ -59,7 +59,11 @@ adb shell input keyevent KEYCODE_BACK; sleep 1
 tap_text "Settings" && sleep 3 && shot 03-setup-done
 
 # 4. Auto-open test: tap Test, go home, check Apex Drive comes back by itself.
-adb shell input swipe 500 1800 500 400 300; sleep 1
+for i in 1 2 3 4 5; do
+  adb shell input swipe 500 1800 500 600 300; sleep 1
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+  adb shell cat /sdcard/ui.xml | grep -q 'text="Test"' && break
+done
 tap_text "Test" && sleep 1
 adb shell input keyevent KEYCODE_HOME
 sleep 9
@@ -116,6 +120,17 @@ XML
   shot 10-night-landscape
   adb shell settings put system user_rotation 0; sleep 3
   tap_text "Settings" && sleep 3 && shot 11-settings-night
+  adb shell am force-stop $PKG
+  sed -i 's/>night</>day</' $OUT/prefs.xml
+  adb push $OUT/prefs.xml /data/local/tmp/apexdrive.xml > /dev/null
+  adb shell cp /data/local/tmp/apexdrive.xml /data/data/$PKG/shared_prefs/apexdrive.xml
+  adb shell chown -R $U:$U /data/data/$PKG/shared_prefs
+  adb shell am start -W -n $PKG/.MainActivity > /dev/null; sleep 2
+  for i in 1 2 3; do send_gps; sleep 1; done
+  shot 12-day-portrait
+  adb shell settings put system user_rotation 1; sleep 3
+  shot 13-day-landscape
+  adb shell settings put system user_rotation 0; sleep 2
 else
   log "skip: no root for night-mode check"
 fi
