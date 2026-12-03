@@ -177,9 +177,11 @@ final class LoggerCard {
             status.setText("Location access needed");
             button.setText("Allow");
         } else {
-            count.setText(inFix() + (inView > 0 ? " / " + inView : ""));
+            int n = inFix();
+            if (n == 0 && ok) count.setText(String.valueOf(inView));
+            else count.setText(n + (inView > 0 ? " / " + inView : ""));
             if (!gpsOn) status.setText("Location is off");
-            else if (ok) status.setText("Satellites in fix · ready");
+            else if (ok) status.setText("GPS fix · ready");
             else if (used > 0) status.setText("Satellites in fix · need " + MIN_SATS);
             else status.setText("Searching for satellites");
             button.setText("Start logging");
