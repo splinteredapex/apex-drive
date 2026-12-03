@@ -60,6 +60,7 @@ public class CarConnectionReceiver extends BroadcastReceiver {
         Prefs.setLastAutoLaunch(context, 0);
         Prefs.setDriving(context, false);
         if (Prefs.closeOnDisconnect(context)) MainActivity.closeIfOpen();
+        else MainActivity.drivingChanged();
     }
 
     @SuppressWarnings("deprecation")

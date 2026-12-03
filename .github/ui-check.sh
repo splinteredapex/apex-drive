@@ -79,7 +79,7 @@ log "associations: $(adb shell cmd companiondevice list 0 2>&1 | head -3)"
 if auto_open "linked"; then log "PASS: auto-open works once linked (no overlay permission)"; else log "FAIL: auto-open blocked even when linked"; fi
 shot 04-after-auto-open
 
-# Extras: now-playing access and a GPS fix moving at 60 knots (69 mph) heading NE.
+# Extras: track-info access and a GPS fix (8 satellites).
 adb shell cmd notification allow_listener $PKG/$PKG.MediaListener
 send_gps() {
   local body="GPRMC,$(date -u +%H%M%S).00,A,5409.000,N,00428.800,W,060.0,045.0,$(date -u +%d%m%y),,,A"
@@ -97,16 +97,34 @@ for i in 1 2 3; do send_gps; sleep 1; done
 shot 06-main-landscape
 adb shell settings put system user_rotation 0; sleep 3
 
-# 6. Long-press a tile opens the app chooser.
-tap_text "Music" > /dev/null 2>&1 || true
-sleep 3; R=$(resumed); log "after Music tap: $R"; shot 07-after-music-tap
+# 6. Logger card: Start logging enabled only with a satellite fix.
+logger_state() {
+  adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+  adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -E 'text="Start logging"|text="Allow"' | grep -oE 'text="[^"]*"|enabled="[^"]*"' | tr '\n' ' '
+}
+for i in 1 2 3; do send_gps; sleep 1; done
+log "logger with fix: $(logger_state)"
+
+# 7. Music card: tapping the track opens the music app.
+tap_text "Press play to resume" > /dev/null 2>&1 || tap_text "Music"
+sleep 3; R=$(resumed); log "after music tap: $R"; shot 07-after-music-tap
 adb shell am start -W -n $PKG/.MainActivity > /dev/null; sleep 2
 
-# 7. SOS: should hand a navigation request to a maps app (or show a message if none is installed).
+# 8. Where to? sheet, then navigation and automatic return to Apex Drive.
+tap_text "Where to?" && sleep 2 && shot 07b-where-to
+adb shell input text "Douglas%sPromenade" ; sleep 1
+adb shell input keyevent KEYCODE_ENTER; sleep 2
+R=$(resumed); log "after Where to: $R"; shot 07c-navigating
+sleep 6
+R=$(resumed); log "6 s later: $R"
+echo "$R" | grep -q "$PKG/.MainActivity" && log "PASS: came back after starting navigation" || log "NOTE: did not come back"
+shot 07d-back-from-nav
+
+# 9. SOS: should hand a navigation request to a maps app (or show a message if none is installed).
 tap_text "SOS: navigate to Noble's Hospital"; sleep 4
 R=$(resumed); log "after SOS: $R"; shot 08-after-sos
 
-# 8. Night mode (forced on through the app's settings file).
+# 10. Night mode (forced on through the app's settings file).
 adb shell am force-stop $PKG
 if adb root > /dev/null 2>&1; then
   sleep 3

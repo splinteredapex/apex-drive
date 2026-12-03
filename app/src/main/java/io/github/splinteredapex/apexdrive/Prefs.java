@@ -72,10 +72,6 @@ final class Prefs {
 
     static void setNightDim(Context c, float v) { sp(c).edit().putFloat("night_dim", v).apply(); }
 
-    static boolean useMph(Context c) { return sp(c).getBoolean("mph", true); }
-
-    static void setUseMph(Context c, boolean v) { sp(c).edit().putBoolean("mph", v).apply(); }
-
     /** Last known position, for sunrise and sunset. Defaults to Douglas, Isle of Man. */
     static double lastLat(Context c) { return Double.longBitsToDouble(sp(c).getLong("lat", Double.doubleToLongBits(54.15))); }
 
@@ -89,6 +85,28 @@ final class Prefs {
     static boolean driving(Context c) { return sp(c).getBoolean("driving", false); }
 
     static void setDriving(Context c, boolean v) { sp(c).edit().putBoolean("driving", v).apply(); }
+
+    /** Most recent destinations, newest first. */
+    static java.util.List<String> recentPlaces(Context c) {
+        String raw = sp(c).getString("recent_places", "");
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String s : raw.split("\n")) if (!s.trim().isEmpty()) out.add(s.trim());
+        return out;
+    }
+
+    static void addRecentPlace(Context c, String place) {
+        java.util.List<String> list = recentPlaces(c);
+        list.remove(place);
+        list.add(0, place);
+        while (list.size() > 6) list.remove(list.size() - 1);
+        StringBuilder b = new StringBuilder();
+        for (String s : list) b.append(s).append('\n');
+        sp(c).edit().putString("recent_places", b.toString()).apply();
+    }
+
+    static boolean returnAfterNav(Context c) { return sp(c).getBoolean("return_after_nav", true); }
+
+    static void setReturnAfterNav(Context c, boolean v) { sp(c).edit().putBoolean("return_after_nav", v).apply(); }
 
     static long lastAutoLaunch(Context c) { return sp(c).getLong("last_auto_launch", 0); }
 

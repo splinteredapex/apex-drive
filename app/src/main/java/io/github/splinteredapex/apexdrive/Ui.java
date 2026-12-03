@@ -198,4 +198,31 @@ final class Ui {
         t.setLetterSpacing(0.14f);
         return t;
     }
+
+    /** Card header: small icon and label on the left, optional action text on the right. */
+    static android.widget.LinearLayout cardHeader(Context c, int icon, String label, String action,
+                                                   android.view.View.OnClickListener onAction) {
+        android.widget.LinearLayout head = new android.widget.LinearLayout(c);
+        head.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.ImageView i = new android.widget.ImageView(c);
+        i.setImageResource(icon);
+        i.setColorFilter(TEXT_DIM);
+        head.addView(i, new android.widget.LinearLayout.LayoutParams(dp(c, 16), dp(c, 16)));
+        TextView l = label(c, label, TEXT_DIM);
+        l.setPadding(dp(c, 10), 0, 0, 0);
+        head.addView(l, new android.widget.LinearLayout.LayoutParams(0, dp(c, 32), 1f));
+        if (action != null) {
+            TextView a = label(c, action, TEXT_DIM);
+            a.setTag("action");
+            a.setPadding(dp(c, 12), 0, dp(c, 4), 0);
+            if (onAction != null) {
+                a.setBackground(pressable(c, 0x00000000, 8));
+                a.setOnClickListener(onAction);
+            }
+            head.addView(a, new android.widget.LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT, dp(c, 32)));
+        }
+        return head;
+    }
 }

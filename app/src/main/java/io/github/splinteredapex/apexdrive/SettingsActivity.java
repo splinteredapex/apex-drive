@@ -173,6 +173,11 @@ public class SettingsActivity extends Activity {
         toggle("Close when the car disconnects", Prefs.closeOnDisconnect(this), new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton b, boolean on) { Prefs.setCloseOnDisconnect(SettingsActivity.this, on); }
         });
+        toggle("Come back after starting navigation or logging", Prefs.returnAfterNav(this), new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton b, boolean on) { Prefs.setReturnAfterNav(SettingsActivity.this, on); }
+        });
+        row("Screen stays on", "Only while the car is connected. For no lock screen in the car, add the car as a "
+                + "trusted device: Settings › Security & privacy › More security & privacy › Extend Unlock › Trusted devices.", null, null, false);
         row("Test auto-open", "Tap, then go to your home screen. Apex Drive opens in 5 seconds, as if the car connected.",
                 "Test", new Runnable() {
                     @Override public void run() { testDriveMode(); }
@@ -213,15 +218,12 @@ public class SettingsActivity extends Activity {
                         });
                     }
                 }, false);
-        toggle("Speed in mph", Prefs.useMph(this), new CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(CompoundButton b, boolean on) { Prefs.setUseMph(SettingsActivity.this, on); }
-        });
 
         // Optional access
         section("Optional access");
         row("Location", hasLocation(this)
-                        ? "On · speed, heading and local sunset times."
-                        : "Off · turn on for speed, heading and local sunset times.",
+                        ? "On · satellite fix for Start logging, and local sunset times."
+                        : "Off · needed for Start logging (satellite fix) and local sunset times.",
                 hasLocation(this) ? null : "Allow", new Runnable() {
                     @Override public void run() {
                         requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION,
@@ -229,9 +231,9 @@ public class SettingsActivity extends Activity {
                     }
                 }, hasLocation(this));
         boolean np = NowPlaying.hasAccess(this);
-        row("Track name and artwork", np
-                        ? "On · shows what's playing."
-                        : "Off · the music buttons work without it. Android treats this access as restricted for apps "
+        row("Track info and live turns", np
+                        ? "On · shows what's playing and the next turn from Google Maps or Waze."
+                        : "Off · music buttons and Where to? work without it; turn on to see the track and next turn here. Android treats this access as restricted for apps "
                         + "not from the Play Store, so it shows a warning; leave it off if you'd rather not.",
                 np ? "Manage" : "Turn on", new Runnable() {
                     @Override public void run() {

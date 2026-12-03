@@ -59,20 +59,20 @@ final class NowPlaying {
         return flat != null && flat.contains(c.getPackageName());
     }
 
-    /** One row: artwork, track, then previous / play / next. */
-    View build() {
+    /** Music card. Compact: one row (art, track, controls). Tall: art and track, controls below. */
+    View build(boolean compact) {
         Activity a = activity;
-        LinearLayout bar = new LinearLayout(a);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackground(Ui.panel(a, 18));
-        int p = Ui.dp(a, 10);
-        bar.setPadding(p, p, Ui.dp(a, 12), p);
+        LinearLayout card = new LinearLayout(a);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Ui.panel(a, 18));
+        int p = Ui.dp(a, compact ? 14 : 18);
+        card.setPadding(p, p, p, p);
+        card.addView(Ui.cardHeader(a, R.drawable.ic_music, "Music", null, null));
 
-        LinearLayout info = new LinearLayout(a);
-        info.setOrientation(LinearLayout.HORIZONTAL);
-        info.setGravity(Gravity.CENTER_VERTICAL);
-        info.setOnClickListener(new View.OnClickListener() {
+        LinearLayout row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openPlayer(); }
         });
 
@@ -82,37 +82,48 @@ final class NowPlaying {
         art = new ImageView(a);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         artWrap.addView(art, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        int artSize = Ui.dp(a, 52);
+        int artSize = Ui.dp(a, compact ? 56 : 76);
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(artSize, artSize);
-        alp.rightMargin = Ui.dp(a, 12);
-        info.addView(artWrap, alp);
+        alp.rightMargin = Ui.dp(a, 14);
+        row.addView(artWrap, alp);
 
         LinearLayout texts = new LinearLayout(a);
         texts.setOrientation(LinearLayout.VERTICAL);
-        title = Ui.text(a, "", 16, Ui.TEXT, 600);
+        title = Ui.text(a, "", compact ? 17 : 20, Ui.TEXT, 600);
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        artist = Ui.text(a, "", 13, Ui.TEXT_DIM, 400);
+        artist = Ui.text(a, "", compact ? 13 : 15, Ui.TEXT_DIM, 400);
         artist.setSingleLine(true);
         artist.setEllipsize(android.text.TextUtils.TruncateAt.END);
         artist.setPadding(0, Ui.dp(a, 5), 0, 0);
         texts.addView(title);
         texts.addView(artist);
-        info.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        bar.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        int small = Ui.dp(a, 48), big = Ui.dp(a, 56);
+        LinearLayout controls = row;
+        if (!compact) {
+            controls = new LinearLayout(a);
+            controls.setOrientation(LinearLayout.HORIZONTAL);
+            controls.setGravity(Gravity.CENTER);
+        }
+        int small = Ui.dp(a, compact ? 48 : 60), big = Ui.dp(a, compact ? 56 : 68);
         LinearLayout.LayoutParams lp1 = new LinearLayout.LayoutParams(small, small);
         lp1.leftMargin = Ui.dp(a, 4);
-        bar.addView(button(R.drawable.ic_prev, KeyEvent.KEYCODE_MEDIA_PREVIOUS, false), lp1);
+        controls.addView(button(R.drawable.ic_prev, KeyEvent.KEYCODE_MEDIA_PREVIOUS, false), lp1);
         playPause = button(R.drawable.ic_play, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, true);
         LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(big, big);
-        lp2.leftMargin = lp2.rightMargin = Ui.dp(a, 6);
-        bar.addView(playPause, lp2);
-        bar.addView(button(R.drawable.ic_next, KeyEvent.KEYCODE_MEDIA_NEXT, false), new LinearLayout.LayoutParams(small, small));
-        root = bar;
+        lp2.leftMargin = lp2.rightMargin = Ui.dp(a, compact ? 6 : 28);
+        controls.addView(playPause, lp2);
+        controls.addView(button(R.drawable.ic_next, KeyEvent.KEYCODE_MEDIA_NEXT, false), new LinearLayout.LayoutParams(small, small));
+
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        card.addView(row, rlp);
+        if (!compact) {
+            card.addView(controls, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
+        root = card;
         render();
-        return bar;
+        return card;
     }
 
     private ImageView button(int icon, final int keyCode, boolean primary) {
@@ -120,7 +131,7 @@ final class NowPlaying {
         ImageView b = new ImageView(a);
         b.setImageResource(icon);
         b.setColorFilter(primary ? Ui.ON_ACCENT : Ui.TEXT);
-        int pad = Ui.dp(a, primary ? 16 : 12);
+        int pad = Ui.dp(a, primary ? 17 : 13);
         b.setPadding(pad, pad, pad, pad);
         b.setBackground(primary ? Ui.pressable(a, Ui.ACCENT, 28) : Ui.pressable(a, 0x00000000, 24));
         b.setOnClickListener(new View.OnClickListener() {
