@@ -50,13 +50,13 @@ shot 01-first-launch
 resumed | tee -a $OUT/log.txt
 
 # 2. Setup screen.
-tap_text "Setup" && sleep 3 && shot 02-setup
+tap_text "Settings" && sleep 3 && shot 02-setup
 
 # 3. Grant what the setup screen asks for, then look again.
 adb shell appops set $PKG SYSTEM_ALERT_WINDOW allow
 adb shell dumpsys deviceidle whitelist +$PKG > /dev/null
 adb shell input keyevent KEYCODE_BACK; sleep 1
-tap_text "Setup" && sleep 3 && shot 03-setup-done
+tap_text "Settings" && sleep 3 && shot 03-setup-done
 
 # 4. Auto-open test: tap Test, go home, check Apex Drive comes back by itself.
 adb shell input swipe 500 1800 500 400 300; sleep 1
@@ -73,6 +73,7 @@ send_gps() {
   local body="GPRMC,$(date -u +%H%M%S).00,A,5409.000,N,00428.800,W,060.0,045.0,$(date -u +%d%m%y),,,A"
   local sum=$(python3 -c "import functools,sys;print('%02X'%functools.reduce(lambda a,c:a^ord(c),sys.argv[1],0))" "$body")
   adb emu geo nmea "\$$body*$sum" > /dev/null
+  adb emu geo fix -4.48 54.15 100 8 60 > /dev/null
 }
 
 # 5. Portrait and landscape main screen.

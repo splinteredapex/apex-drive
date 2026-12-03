@@ -75,11 +75,11 @@ final class Ui {
         STROKE = warm(B_STROKE, f, 0.4f);
         TEXT = warm(B_TEXT, f, 0.25f);
         TEXT_DIM = warm(B_TEXT_DIM, f, 0.35f);
-        MUSIC = warm(B_MUSIC, f, 0.35f);
-        MAPS = warm(B_MAPS, f, 0.35f);
+        MUSIC = accent(B_MUSIC, f);
+        MAPS = accent(B_MAPS, f);
         LOGGER = warm(B_LOGGER, f, 0.25f);
-        VOICE = warm(B_VOICE, f, 0.35f);
-        OK = warm(B_OK, f, 0.35f);
+        VOICE = accent(B_VOICE, f);
+        OK = accent(B_OK, f);
     }
 
     /** Shifts a colour towards warm amber (less blue, less green) and darker, by factor f. */
@@ -90,6 +90,14 @@ final class Ui {
         b *= 1 - 0.62f * f;
         float k = 1 - darken * f;
         return Color.argb(a, Math.round(r * k), Math.round(g * k), Math.round(b * k));
+    }
+
+    /** Accent colours keep their hue at night (so tiles stay recognisable), just dimmer and a touch warmer. */
+    private static int accent(int c, float f) {
+        float r = Color.red(c), g = Color.green(c), b = Color.blue(c);
+        b *= 1 - 0.2f * f;
+        float k = 1 - 0.38f * f;
+        return Color.argb(Color.alpha(c), Math.round(r * k), Math.round(g * k), Math.round(b * k));
     }
 
     private static int dim(int c, float f, float amount) {

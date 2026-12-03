@@ -59,14 +59,22 @@ final class NowPlaying {
         return flat != null && flat.contains(c.getPackageName());
     }
 
-    View build(boolean compact) {
+    /** Landscape: one row. Portrait: track on top, big buttons spread across underneath. */
+    View build(boolean landscape) {
         Activity a = activity;
         LinearLayout bar = new LinearLayout(a);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setOrientation(landscape ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setBackground(Ui.panel(a, 24));
         int p = Ui.dp(a, 12);
         bar.setPadding(p, p, p, p);
+
+        LinearLayout info = new LinearLayout(a);
+        info.setOrientation(LinearLayout.HORIZONTAL);
+        info.setGravity(Gravity.CENTER_VERTICAL);
+        info.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openPlayer(); }
+        });
 
         FrameLayout artWrap = new FrameLayout(a);
         artWrap.setBackground(Ui.rounded(a, Ui.withAlpha(Ui.MUSIC, 0x33), 14));
@@ -74,13 +82,10 @@ final class NowPlaying {
         art = new ImageView(a);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         artWrap.addView(art, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        int artSize = Ui.dp(a, compact ? 56 : 64);
+        int artSize = Ui.dp(a, 56);
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(artSize, artSize);
         alp.rightMargin = Ui.dp(a, 14);
-        bar.addView(artWrap, alp);
-        artWrap.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { openPlayer(); }
-        });
+        info.addView(artWrap, alp);
 
         LinearLayout texts = new LinearLayout(a);
         texts.setOrientation(LinearLayout.VERTICAL);
@@ -93,32 +98,48 @@ final class NowPlaying {
         artist.setPadding(0, Ui.dp(a, 6), 0, 0);
         texts.addView(title);
         texts.addView(artist);
-        texts.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { openPlayer(); }
-        });
-        bar.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        info.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        bar.addView(button(R.drawable.ic_prev, KeyEvent.KEYCODE_MEDIA_PREVIOUS, false, compact));
-        playPause = button(R.drawable.ic_play, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, true, compact);
-        bar.addView(playPause);
-        bar.addView(button(R.drawable.ic_next, KeyEvent.KEYCODE_MEDIA_NEXT, false, compact));
+        LinearLayout buttons = new LinearLayout(a);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        buttons.setGravity(Gravity.CENTER);
+        ImageView prev = button(R.drawable.ic_prev, KeyEvent.KEYCODE_MEDIA_PREVIOUS, false);
+        playPause = button(R.drawable.ic_play, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, true);
+        ImageView next = button(R.drawable.ic_next, KeyEvent.KEYCODE_MEDIA_NEXT, false);
+        int size = Ui.dp(a, landscape ? 60 : 64);
+        if (landscape) {
+            for (ImageView b : new ImageView[]{prev, playPause, next}) {
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+                lp.leftMargin = Ui.dp(a, 8);
+                buttons.addView(b, lp);
+            }
+            bar.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            bar.addView(buttons);
+        } else {
+            for (ImageView b : new ImageView[]{prev, playPause, next}) {
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, size, 1f);
+                lp.leftMargin = lp.rightMargin = Ui.dp(a, 4);
+                buttons.addView(b, lp);
+            }
+            bar.addView(info, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            blp.topMargin = Ui.dp(a, 10);
+            bar.addView(buttons, blp);
+        }
         root = bar;
         render();
         return bar;
     }
 
-    private ImageView button(int icon, final int keyCode, boolean primary, boolean compact) {
+    private ImageView button(int icon, final int keyCode, boolean primary) {
         Activity a = activity;
         ImageView b = new ImageView(a);
         b.setImageResource(icon);
         b.setColorFilter(primary ? Ui.ON_ACCENT : Ui.TEXT);
         int pad = Ui.dp(a, primary ? 14 : 12);
         b.setPadding(pad, pad, pad, pad);
-        b.setBackground(primary ? Ui.pressable(a, Ui.MUSIC, 40) : Ui.pressable(a, 0x00000000, 40));
-        int size = Ui.dp(a, compact ? 60 : 68);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
-        lp.leftMargin = Ui.dp(a, 6);
-        b.setLayoutParams(lp);
+        b.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        b.setBackground(primary ? Ui.pressable(a, Ui.MUSIC, 40) : Ui.pressable(a, Ui.withAlpha(Ui.TEXT, 0x14), 40));
         b.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
